@@ -1,0 +1,25 @@
+name: Make APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o *.zip
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - run: flutter create . --platforms=android --org com.althaf --project-name smart_budget_tracker
+      - run: |
+          R=android/app/src/main/res
+          cp android_res/drawable/*.xml $R/drawable/
+          cp android_res/drawable/launch_background.xml $R/drawable-v21/
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#@mipmap/ic_launcher#@drawable/app_icon#; s#android:label="[^"]*"#android:label="Smart Budget"#' $M
+          rm -f test/widget_test.dart
+      - run: flutter pub get
+      - run: dart tool/test.dart
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with: {name: smart-budget-apk, path: build/app/outputs/flutter-apk/app-release.apk}
